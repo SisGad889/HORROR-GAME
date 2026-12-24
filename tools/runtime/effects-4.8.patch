@@ -1,0 +1,149 @@
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -6172,6 +6172,15 @@
+ 		fsr_create_info->combinerOps[0] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR; // We don't use pipeline/primitive FSR so this really doesn't matter.
+ 		fsr_create_info->combinerOps[1] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR; // Always use the outcome of attachment FSR if enabled.
+ 
++		// Only the explicitly annotated diffuse smoke pass is eligible.
++		// Leave coverage, depth, HUD, sparks and surfaces at full rate.
++		if (p_rasterization_state.soft_particles_2x2 && fsr_capabilities.pipeline_supported &&
++				fsr_capabilities.max_fragment_size.x >= 2 && fsr_capabilities.max_fragment_size.y >= 2 &&
++				p_multisample_state.sample_count == TEXTURE_SAMPLES_1) {
++			fsr_create_info->fragmentSize = { 2, 2 };
++			fsr_create_info->combinerOps[1] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
++			print_verbose("Basement Vulkan: soft particles 2x2");
++		}
+ 		graphics_pipeline_nextptr = fsr_create_info;
+ 	}
+ 
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -5392,6 +5392,7 @@
+ 	_update_global_pipeline_data_requirements_from_project();
+ 
+ 	taa = memnew(RendererRD::TAA);
++	BasementTemporal::create_stabilizer();
+ 	fsr2_effect = memnew(RendererRD::FSR2Effect);
+ 	ss_effects = memnew(RendererRD::SSEffects);
+ #ifdef METAL_MFXTEMPORAL_ENABLED
+@@ -5401,6 +5402,7 @@
+ }
+ 
+ RenderForwardClustered::~RenderForwardClustered() {
++	BasementTemporal::free_stabilizer();
+ 	if (ss_effects != nullptr) {
+ 		memdelete(ss_effects);
+ 		ss_effects = nullptr;
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -427,6 +427,14 @@
+ 	RD::PipelineRasterizationState raster_state;
+ 	raster_state.cull_mode = p_pipeline_key.cull_mode;
+ 	raster_state.wireframe = wireframe || p_pipeline_key.wireframe;
++	if (uses_alpha && !raster_state.wireframe) {
++		for (const auto &uniform : uniforms) {
++			if (uniform.value.group == "SoftParticles2x2") {
++				raster_state.soft_particles_2x2 = true;
++				break;
++			}
++		}
++	}
+ 
+ 	RD::PipelineMultisampleState multisample_state;
+ 	multisample_state.sample_count = RD::get_singleton()->framebuffer_format_get_texture_samples(p_pipeline_key.framebuffer_format_id, 0);
+--- a/servers/rendering/renderer_rd/shaders/environment/volumetric_fog_process.glsl
++++ b/servers/rendering/renderer_rd/shaders/environment/volumetric_fog_process.glsl
+@@ -475,6 +475,7 @@
+ 			for (uint i = item_from; i < item_to; i++) {
+ 				uint mask = cluster_buffer.data[cluster_omni_offset + i];
+ 				mask &= cluster_get_range_clip_mask(i, item_min, item_max);
++				mask &= ~omni_lights.data[i].unlit_fog;
+ 				uint merged_mask = mask;
+ 
+ 				while (merged_mask != 0) {
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+@@ -565,6 +565,9 @@
+ 		for (uint i = item_from; i < item_to; i++) {
+ 			uint mask = cluster_buffer.data[cluster_omni_offset + i];
+ 			mask &= cluster_get_range_clip_mask(i, item_min, item_max);
++			if ((instances.data[instance_index].layer_mask & (1u << 13)) == 0u) {
++				mask &= ~omni_lights.data[i].hands_only;
++			}
+ 			uint merged_mask = mask;
+ 
+ 			while (merged_mask != 0) {
+@@ -2805,6 +2808,9 @@
+ 		for (uint i = item_from; i < item_to; i++) {
+ 			uint mask = cluster_buffer.data[cluster_omni_offset + i];
+ 			mask &= cluster_get_range_clip_mask(i, item_min, item_max);
++			if ((instances.data[instance_index].layer_mask & (1u << 13)) == 0u) {
++				mask &= ~omni_lights.data[i].hands_only;
++			}
+ 
+ 			uint merged_mask = subgroupBroadcastFirst(subgroupOr(mask));
+ 			while (merged_mask != 0) {
+--- a/servers/rendering/renderer_rd/shaders/light_data_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/light_data_inc.glsl
+@@ -20,7 +20,8 @@
+ 
+ 	float specular_amount;
+ 	float shadow_opacity;
+-	float pad[2];
++	uint hands_only;
++	uint unlit_fog;
+ 
+ 	vec4 atlas_rect; // rect in the shadow atlas
+ 	mat4 shadow_matrix;
+--- a/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
+@@ -1264,6 +1264,25 @@
+ 
+ 	//update without barriers
+ 	if (omni_light_count) {
++		// The eleven local irradiance probes in reflections.gd illuminate
++		// only the first-person meshes. Build masks after sorting, in the
++		// same index space as the cluster bit words. Other lights are
++		// untouched, including any that light several different layers.
++		for (uint32_t start = 0; start < omni_light_count; start += 32) {
++			uint32_t hands = 0;
++			uint32_t no_fog = 0;
++			for (uint32_t j = start; j < MIN(omni_light_count, start + 32); j++) {
++				const uint32_t bit = 1u << (j - start);
++				if (omni_lights[j].mask == (1u << 13)) {
++					hands |= bit;
++				}
++				if (omni_lights[j].volumetric_fog_energy <= 0.001f) {
++					no_fog |= bit;
++				}
++			}
++			omni_lights[start / 32].hands_only = hands;
++			omni_lights[start / 32].unlit_fog = no_fog;
++		}
+ 		RD::get_singleton()->buffer_update(omni_light_buffer, 0, sizeof(LightData) * omni_light_count, omni_lights);
+ 	}
+ 
+--- a/servers/rendering/renderer_rd/storage_rd/light_storage.h
++++ b/servers/rendering/renderer_rd/storage_rd/light_storage.h
+@@ -155,7 +155,10 @@
+ 		float specular_amount;
+ 		float shadow_opacity;
+ 
+-		float pad[2];
++		// The first ceil(omni_light_count / 32) records also carry the
++		// exclusions for each sorted cluster word, using the existing pad.
++		uint32_t hands_only;
++		uint32_t unlit_fog;
+ 		float atlas_rect[4]; // in omni, used for atlas uv, in spot, used for projector uv
+ 		float shadow_matrix[16];
+ 		float shadow_bias;
+--- a/servers/rendering/rendering_device_commons.h
++++ b/servers/rendering/rendering_device_commons.h
+@@ -809,6 +809,7 @@
+ 		bool enable_depth_clamp = false;
+ 		bool discard_primitives = false;
+ 		bool wireframe = false;
++		bool soft_particles_2x2 = false;
+ 		PolygonCullMode cull_mode = POLYGON_CULL_DISABLED;
+ 		PolygonFrontFace front_face = POLYGON_FRONT_FACE_CLOCKWISE;
+ 		bool depth_bias_enabled = false;

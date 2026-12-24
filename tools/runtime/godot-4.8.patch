@@ -1,0 +1,588 @@
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -588,6 +588,12 @@
+ 	_register_requested_device_extension(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME, false);
+ 	_register_requested_device_extension(VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME, false);
+ 	_register_requested_device_extension(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME, false);
++	// The other instance/device extensions requested by NGX are already registered.
++	if (context_device.vendor == RenderingContextDriver::Vendor::VENDOR_NVIDIA) {
++		_register_requested_device_extension("VK_NVX_binary_import", false);
++		_register_requested_device_extension("VK_NVX_image_view_handle", false);
++		_register_requested_device_extension("VK_KHR_push_descriptor", false);
++	}
+ 	_register_requested_device_extension(VK_KHR_VULKAN_MEMORY_MODEL_EXTENSION_NAME, false);
+ 	_register_requested_device_extension(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME, false);
+ 	_register_requested_device_extension(VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME, false);
+--- a/drivers/vulkan/rendering_device_driver_vulkan.h
++++ b/drivers/vulkan/rendering_device_driver_vulkan.h
+@@ -414,6 +414,12 @@
+ 	};
+ 
+ public:
++	static VkCommandBuffer temporal_command_buffer(CommandBufferID p_buffer) {
++		return static_cast<CommandBufferInfo *>((void *)p_buffer.id)->vk_command_buffer;
++	}
++	bool temporal_extension_enabled(const char *p_name) const {
++		return enabled_device_extension_names.has(CharString(p_name));
++	}
+ 	virtual CommandBufferID command_buffer_create(CommandPoolID p_cmd_pool) override final;
+ 	virtual bool command_buffer_begin(CommandBufferID p_cmd_buffer) override final;
+ 	virtual bool command_buffer_begin_secondary(CommandBufferID p_cmd_buffer, RenderPassID p_render_pass, uint32_t p_subpass, FramebufferID p_framebuffer) override final;
+--- a/platform/linuxbsd/SCsub
++++ b/platform/linuxbsd/SCsub
+@@ -45,6 +45,7 @@
+ elif env["library_type"] == "shared_library":
+     prog = env.add_shared_library("#bin/godot", common_linuxbsd)
+ else:
++    env.Append(LIBS=[env.File("#thirdparty/ngx/libnvsdk_ngx.a")])
+     prog = env.add_program("#bin/godot", common_linuxbsd)
+ 
+ if env["debug_symbols"] and env["separate_debug_symbols"]:
+--- a/servers/register_server_types.cpp
++++ b/servers/register_server_types.cpp
+@@ -28,6 +28,7 @@
+ /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+ /**************************************************************************/
+ 
++#include "drivers/vulkan/basement_dlss.h"
+ #include "register_server_types.h"
+ 
+ #include "core/config/engine.h"
+@@ -154,6 +155,7 @@
+ static MovieWriterPNGWAV *writer_pngwav = nullptr;
+ 
+ void register_server_types() {
++	BasementTemporal::register_type();
+ 	OS::get_singleton()->benchmark_begin_measure("Servers", "Register Extensions");
+ 
+ 	shader_types = memnew(ShaderTypes);
+@@ -396,6 +398,7 @@
+ }
+ 
+ void unregister_server_types() {
++	BasementTemporal::unregister_singleton();
+ 	OS::get_singleton()->benchmark_begin_measure("Servers", "Unregister Extensions");
+ 
+ 	ServersDebugger::deinitialize();
+@@ -408,6 +411,7 @@
+ }
+ 
+ void register_server_singletons() {
++	BasementTemporal::register_singleton();
+ 	OS::get_singleton()->benchmark_begin_measure("Servers", "Register Singletons");
+ 
+ 	Engine::get_singleton()->add_singleton(Engine::Singleton("AccessibilityServer", AccessibilityServer::get_singleton(), "AccessibilityServer"));
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -28,6 +28,7 @@
+ /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+ /**************************************************************************/
+ 
++#include "drivers/vulkan/basement_dlss.h"
+ #include "render_forward_clustered.h"
+ 
+ #include "core/config/project_settings.h"
+@@ -2563,7 +2564,11 @@
+ 	}
+ 
+ 	if (rb_data.is_valid() && (using_upscaling || using_taa)) {
+-		if (scale_type == SCALE_FSR2) {
++		// Share temporal jitter, motion vectors and HDR targets. Exactly one
++		// upscaler records work for a viewport, never a pair of passes.
++		if (scale_type == SCALE_FSR2 && BasementTemporal::schedule(rb.ptr(), p_render_data->scene_data->taa_jitter, time_step)) {
++			RENDER_TIMESTAMP("NVIDIA DLSS SR");
++		} else if (scale_type == SCALE_FSR2) {
+ 			rb_data->ensure_fsr2(fsr2_effect);
+ 
+ 			RID exposure;
+--- a/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl
+@@ -463,6 +463,17 @@
+ 	return half(nd * pow(max(distance, 0.0001), -decay));
+ }
+ 
++// Only the built-in BRDF gates its entire contribution on attenuation.
++// Rim and transmission have independent terms even in full shadow.
++#if !defined(LIGHT_CODE_USED) && !defined(USE_SHADOW_TO_OPACITY) && !defined(LIGHT_TRANSMITTANCE_USED) && !defined(LIGHT_RIM_USED)
++#define LOCAL_LIGHT_ATTENUATION_GATE
++// Lambert/Burley and GGX multiply by max(size + dot(N, L), 0).
++// Wrap, toon and backlight may contribute even on the opposite side.
++#if !defined(LIGHT_BACKLIGHT_USED) && !defined(DIFFUSE_LAMBERT_WRAP) && !defined(DIFFUSE_TOON) && !defined(SPECULAR_TOON)
++#define LOCAL_LIGHT_FACING_GATE
++#endif
++#endif
++
+ void light_process_omni(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3 vertex_ddx, vec3 vertex_ddy, hvec3 f0, half roughness, half metallic, float taa_frame_count, hvec3 albedo, inout half alpha, vec2 screen_uv, hvec3 energy_compensation,
+ #ifdef LIGHT_BACKLIGHT_USED
+ 		hvec3 backlight,
+@@ -488,6 +499,14 @@
+ 	float light_length = length(light_rel_vec);
+ 	half omni_attenuation = get_omni_attenuation(light_length, omni_lights.data[idx].inv_radius, omni_lights.data[idx].attenuation);
+ 
++#ifdef LOCAL_LIGHT_ATTENUATION_GATE
++	// Use precisely the lower bound in light_compute().
++	if (omni_attenuation <= HALF_FLT_MIN) {
++		return;
++	}
++#endif
++
++	vec3 light_rel_vec_norm = light_rel_vec / light_length;
+ 	// Compute size.
+ 	half size = half(0.0);
+ 	if (sc_use_light_soft_shadows() && omni_lights.data[idx].size > 0.0) {
+@@ -496,6 +515,18 @@
+ 		size = max(half(1.0) - size, half(0.0));
+ 	}
+ 
++#ifdef LOCAL_LIGHT_FACING_GATE
++	// Keep an extra rounding margin at grazing incidence on FP16 devices.
++	half facing = dot(normal, hvec3(light_rel_vec_norm));
++#ifdef LIGHT_CLEARCOAT_USED
++	// Clearcoat ignores the normal map. Both lobes must be unlit.
++	facing = max(facing, dot(vertex_normal, hvec3(light_rel_vec_norm)));
++#endif
++	if (size + facing < half(-0.002)) {
++		return;
++	}
++#endif
++
+ 	half shadow = half(1.0);
+ #ifndef SHADOWS_DISABLED
+ 	// Omni light shadow.
+@@ -628,6 +659,12 @@
+ 	}
+ #endif
+ 
++#if defined(LOCAL_LIGHT_ATTENUATION_GATE) && !defined(SHADOWS_DISABLED)
++	if (shadow == half(0.0)) {
++		return;
++	}
++#endif
++
+ 	vec3 color = omni_lights.data[idx].color;
+ 
+ #ifdef LIGHT_TRANSMITTANCE_USED
+@@ -728,7 +765,6 @@
+ 		}
+ 	}
+ 
+-	vec3 light_rel_vec_norm = light_rel_vec / light_length;
+ 	light_compute(normal, hvec3(light_rel_vec_norm), eye_vec, size, hvec3(color), false, omni_attenuation * shadow, f0, roughness, metallic, half(omni_lights.data[idx].specular_amount), albedo, alpha, screen_uv, energy_compensation,
+ #ifdef LIGHT_BACKLIGHT_USED
+ 			backlight,
+@@ -798,6 +834,13 @@
+ 	float spot_rim = max(1e-4, (1.0 - scos) / (1.0 - cone_angle));
+ 	spot_attenuation *= half(1.0 - pow(spot_rim, spot_lights.data[idx].cone_attenuation));
+ 
++#ifdef LOCAL_LIGHT_ATTENUATION_GATE
++	// Use precisely the lower bound in light_compute().
++	if (spot_attenuation <= HALF_FLT_MIN) {
++		return;
++	}
++#endif
++
+ 	// Compute size.
+ 	half size = half(0.0);
+ 	if (sc_use_light_soft_shadows() && spot_lights.data[idx].size > 0.0) {
+@@ -806,6 +849,18 @@
+ 		size = max(half(1.0) - size, half(0.0));
+ 	}
+ 
++#ifdef LOCAL_LIGHT_FACING_GATE
++	// Keep an extra rounding margin at grazing incidence on FP16 devices.
++	half facing = dot(normal, hvec3(light_rel_vec_norm));
++#ifdef LIGHT_CLEARCOAT_USED
++	// Clearcoat ignores the normal map. Both lobes must be unlit.
++	facing = max(facing, dot(vertex_normal, hvec3(light_rel_vec_norm)));
++#endif
++	if (size + facing < half(-0.002)) {
++		return;
++	}
++#endif
++
+ 	half shadow = half(1.0);
+ #ifndef SHADOWS_DISABLED
+ 	// Spot light shadow.
+@@ -882,6 +937,12 @@
+ 	}
+ #endif // SHADOWS_DISABLED
+ 
++#if defined(LOCAL_LIGHT_ATTENUATION_GATE) && !defined(SHADOWS_DISABLED)
++	if (shadow == half(0.0)) {
++		return;
++	}
++#endif
++
+ 	vec3 color = spot_lights.data[idx].color;
+ 
+ #ifdef LIGHT_TRANSMITTANCE_USED
+@@ -954,6 +1015,9 @@
+ 			diffuse_light, specular_light);
+ }
+ 
++#undef LOCAL_LIGHT_FACING_GATE
++#undef LOCAL_LIGHT_ATTENUATION_GATE
++
+ // implementation of area lights with Linearly Transformed Cosines (LTC): https://eheitzresearch.wordpress.com/415-2/
+ void light_process_area(uint idx, vec3 vertex, hvec3 eye_vec, hvec3 normal, vec3 vertex_ddx, vec3 vertex_ddy, hvec3 f0, half roughness, half metallic, float taa_frame_count, hvec3 albedo, inout half alpha, vec2 screen_uv, hvec3 energy_compensation,
+ #ifdef LIGHT_BACKLIGHT_USED
+--- a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
+@@ -721,7 +721,7 @@
+ void RenderSceneBuffersRD::ensure_upscaled() {
+ 	if (!has_upscaled_texture()) {
+ 		uint32_t usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | (can_be_storage ? RD::TEXTURE_USAGE_STORAGE_BIT : 0) | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT;
+-		usage_bits |= RD::TEXTURE_USAGE_INPUT_ATTACHMENT_BIT;
++		usage_bits |= RD::TEXTURE_USAGE_INPUT_ATTACHMENT_BIT | RD::TEXTURE_USAGE_CAN_COPY_TO_BIT;
+ 		create_texture(RB_SCOPE_BUFFERS, RB_TEX_COLOR_UPSCALED, get_base_data_format(), usage_bits, RD::TEXTURE_SAMPLES_1, target_size);
+ 	}
+ }
+@@ -797,6 +797,9 @@
+ 	DEV_ASSERT((!p_resolve && !p_msaa) || (p_resolve != p_msaa));
+ 
+ 	uint32_t usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RD::TEXTURE_USAGE_INPUT_ATTACHMENT_BIT;
++	if (p_storage) {
++		usage_bits |= RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
++	}
+ 	if (p_msaa) {
+ 		usage_bits |= RD::TEXTURE_USAGE_CAN_COPY_FROM_BIT;
+ 	} else if (p_resolve) {
+--- a/servers/rendering/renderer_scene_cull.cpp
++++ b/servers/rendering/renderer_scene_cull.cpp
+@@ -2407,6 +2407,78 @@
+ 
+ 	bool animated_material_found = false;
+ 
++	// The BVH rounds moving boxes outward to a power-of-two grid. A single
++	// joint or fragment can then overlap several cube faces that do not see
++	// it. Check the actual render-time bounds, including the skeleton and
++	// extra cull margin, before requesting a mesh update or a depth draw.
++	const auto misses_shadow_face = [](const Instance *p_candidate, const Vector<Plane> &p_planes, const Vector<Vector3> &p_points) {
++		if (p_candidate->base_type != RSE::INSTANCE_MESH || p_candidate->ignore_all_culling || p_points.is_empty()) {
++			return false;
++		}
++		AABB bounds = p_candidate->transformed_aabb;
++		bounds.grow_by(0.008f); // Leave room for packed skin weights at face boundaries.
++		return !bounds.intersects_convex_shape(p_planes.ptr(), p_planes.size(), p_points.ptr(), p_points.size());
++	};
++
++	// Keep the full query order on partial updates. cull_regular_light()
++	// removes elements by swapping with the tail, so pre-filtering that
++	// list could reorder the surviving draws.
++	struct ShadowQuery {
++		PagedArray<Instance *> *result;
++		uint32_t layers;
++		bool full;
++
++		_FORCE_INLINE_ bool accepts(const Instance *p_geom) const {
++			return (layers & p_geom->layer_mask) && p_geom->visible &&
++					((1 << p_geom->base_type) & RSE::INSTANCE_GEOMETRY_MASK) &&
++					static_cast<const InstanceGeometryData *>(p_geom->base_data)->can_cast_shadows;
++		}
++
++		_FORCE_INLINE_ bool operator()(void *p_data) const {
++			Instance *geom = static_cast<Instance *>(p_data);
++			if (!full || accepts(geom)) {
++				result->push_back(geom);
++			}
++			return false;
++		}
++	};
++
++	const uint32_t caster_layers = p_visible_layers & RSG::light_storage->light_get_shadow_caster_mask(p_instance->base);
++	const auto gather_casters = [&](const Vector<Plane> &p_planes, bool p_check_faces) -> RendererSceneRender::RenderShadowData & {
++		instance_shadow_cull_result.clear();
++		Vector<Vector3> points = Geometry3D::compute_convex_mesh_points(p_planes.ptr(), p_planes.size());
++		ShadowQuery query{ &instance_shadow_cull_result, caster_layers, light->is_shadow_update_full() };
++		p_scenario->indexers[Scenario::INDEXER_GEOMETRY].convex_query(p_planes.ptr(), p_planes.size(), points.ptr(), points.size(), query);
++
++		RendererSceneRender::RenderShadowData &shadow_data = render_shadow_data[max_shadows_used++];
++		if (!query.full) {
++			light_culler->cull_regular_light(instance_shadow_cull_result);
++		}
++		for (uint32_t j = 0; j < instance_shadow_cull_result.size(); j++) {
++			Instance *instance = instance_shadow_cull_result[j];
++			if (!query.full && !query.accepts(instance)) {
++				continue;
++			}
++			if (instance->base_type == RSE::INSTANCE_PARTICLES && RSG::particles_storage->particles_is_inactive(instance->base)) {
++				continue;
++			}
++			if (p_check_faces && misses_shadow_face(instance, p_planes, points)) {
++				continue;
++			}
++			InstanceGeometryData *geometry = static_cast<InstanceGeometryData *>(instance->base_data);
++			if (geometry->material_is_animated) {
++				animated_material_found = true;
++			}
++			if (instance->mesh_instance.is_valid()) {
++				RSG::mesh_storage->mesh_instance_check_for_update(instance->mesh_instance);
++			}
++			shadow_data.instances.push_back(geometry->geometry_instance);
++		}
++
++		RSG::mesh_storage->update_mesh_instances();
++		return shadow_data;
++	};
++
+ 	switch (RSG::light_storage->light_get_type(p_instance->base)) {
+ 		case RSE::LIGHT_DIRECTIONAL: {
+ 		} break;
+@@ -2433,49 +2505,7 @@
+ 					planes.write[4] = light_transform.xform(Plane(Vector3(0, -1, z).normalized(), radius));
+ 					planes.write[5] = light_transform.xform(Plane(Vector3(0, 0, -z), 0));
+ 
+-					instance_shadow_cull_result.clear();
+-
+-					Vector<Vector3> points = Geometry3D::compute_convex_mesh_points(&planes[0], planes.size());
+-
+-					struct CullConvex {
+-						PagedArray<Instance *> *result;
+-						_FORCE_INLINE_ bool operator()(void *p_data) {
+-							Instance *p_instance = (Instance *)p_data;
+-							result->push_back(p_instance);
+-							return false;
+-						}
+-					};
+-
+-					CullConvex cull_convex;
+-					cull_convex.result = &instance_shadow_cull_result;
+-
+-					p_scenario->indexers[Scenario::INDEXER_GEOMETRY].convex_query(planes.ptr(), planes.size(), points.ptr(), points.size(), cull_convex);
+-
+-					RendererSceneRender::RenderShadowData &shadow_data = render_shadow_data[max_shadows_used++];
+-
+-					if (!light->is_shadow_update_full()) {
+-						light_culler->cull_regular_light(instance_shadow_cull_result);
+-					}
+-
+-					for (int j = 0; j < (int)instance_shadow_cull_result.size(); j++) {
+-						Instance *instance = instance_shadow_cull_result[j];
+-						const bool is_inactive_particle = (instance->base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(instance->base);
+-						if (!instance->visible || !((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK) || !static_cast<InstanceGeometryData *>(instance->base_data)->can_cast_shadows || !(p_visible_layers & instance->layer_mask & RSG::light_storage->light_get_shadow_caster_mask(p_instance->base)) || is_inactive_particle) {
+-							continue;
+-						} else {
+-							if (static_cast<InstanceGeometryData *>(instance->base_data)->material_is_animated) {
+-								animated_material_found = true;
+-							}
+-
+-							if (instance->mesh_instance.is_valid()) {
+-								RSG::mesh_storage->mesh_instance_check_for_update(instance->mesh_instance);
+-							}
+-						}
+-
+-						shadow_data.instances.push_back(static_cast<InstanceGeometryData *>(instance->base_data)->geometry_instance);
+-					}
+-
+-					RSG::mesh_storage->update_mesh_instances();
++					RendererSceneRender::RenderShadowData &shadow_data = gather_casters(planes, false);
+ 
+ 					RSG::light_storage->light_instance_set_shadow_transform(light->instance, Projection(), light_transform, radius, 0, i, 0);
+ 					shadow_data.light = light->instance;
+@@ -2517,48 +2547,7 @@
+ 
+ 					Vector<Plane> planes = cm.get_projection_planes(xform);
+ 
+-					instance_shadow_cull_result.clear();
+-
+-					Vector<Vector3> points = Geometry3D::compute_convex_mesh_points(&planes[0], planes.size());
+-
+-					struct CullConvex {
+-						PagedArray<Instance *> *result;
+-						_FORCE_INLINE_ bool operator()(void *p_data) {
+-							Instance *p_instance = (Instance *)p_data;
+-							result->push_back(p_instance);
+-							return false;
+-						}
+-					};
+-
+-					CullConvex cull_convex;
+-					cull_convex.result = &instance_shadow_cull_result;
+-
+-					p_scenario->indexers[Scenario::INDEXER_GEOMETRY].convex_query(planes.ptr(), planes.size(), points.ptr(), points.size(), cull_convex);
+-
+-					RendererSceneRender::RenderShadowData &shadow_data = render_shadow_data[max_shadows_used++];
+-
+-					if (!light->is_shadow_update_full()) {
+-						light_culler->cull_regular_light(instance_shadow_cull_result);
+-					}
+-
+-					for (int j = 0; j < (int)instance_shadow_cull_result.size(); j++) {
+-						Instance *instance = instance_shadow_cull_result[j];
+-						const bool is_inactive_particle = (instance->base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(instance->base);
+-						if (!instance->visible || !((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK) || !static_cast<InstanceGeometryData *>(instance->base_data)->can_cast_shadows || !(p_visible_layers & instance->layer_mask & RSG::light_storage->light_get_shadow_caster_mask(p_instance->base)) || is_inactive_particle) {
+-							continue;
+-						} else {
+-							if (static_cast<InstanceGeometryData *>(instance->base_data)->material_is_animated) {
+-								animated_material_found = true;
+-							}
+-							if (instance->mesh_instance.is_valid()) {
+-								RSG::mesh_storage->mesh_instance_check_for_update(instance->mesh_instance);
+-							}
+-						}
+-
+-						shadow_data.instances.push_back(static_cast<InstanceGeometryData *>(instance->base_data)->geometry_instance);
+-					}
+-
+-					RSG::mesh_storage->update_mesh_instances();
++					RendererSceneRender::RenderShadowData &shadow_data = gather_casters(planes, true);
+ 					RSG::light_storage->light_instance_set_shadow_transform(light->instance, cm, xform, radius, 0, i, 0);
+ 
+ 					shadow_data.light = light->instance;
+@@ -2586,48 +2575,7 @@
+ 
+ 			Vector<Plane> planes = cm.get_projection_planes(light_transform);
+ 
+-			instance_shadow_cull_result.clear();
+-
+-			Vector<Vector3> points = Geometry3D::compute_convex_mesh_points(&planes[0], planes.size());
+-
+-			struct CullConvex {
+-				PagedArray<Instance *> *result;
+-				_FORCE_INLINE_ bool operator()(void *p_data) {
+-					Instance *p_instance = (Instance *)p_data;
+-					result->push_back(p_instance);
+-					return false;
+-				}
+-			};
+-
+-			CullConvex cull_convex;
+-			cull_convex.result = &instance_shadow_cull_result;
+-
+-			p_scenario->indexers[Scenario::INDEXER_GEOMETRY].convex_query(planes.ptr(), planes.size(), points.ptr(), points.size(), cull_convex);
+-
+-			RendererSceneRender::RenderShadowData &shadow_data = render_shadow_data[max_shadows_used++];
+-
+-			if (!light->is_shadow_update_full()) {
+-				light_culler->cull_regular_light(instance_shadow_cull_result);
+-			}
+-
+-			for (int j = 0; j < (int)instance_shadow_cull_result.size(); j++) {
+-				Instance *instance = instance_shadow_cull_result[j];
+-				const bool is_inactive_particle = (instance->base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(instance->base);
+-				if (!instance->visible || !((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK) || !static_cast<InstanceGeometryData *>(instance->base_data)->can_cast_shadows || !(p_visible_layers & instance->layer_mask & RSG::light_storage->light_get_shadow_caster_mask(p_instance->base)) || is_inactive_particle) {
+-					continue;
+-				} else {
+-					if (static_cast<InstanceGeometryData *>(instance->base_data)->material_is_animated) {
+-						animated_material_found = true;
+-					}
+-
+-					if (instance->mesh_instance.is_valid()) {
+-						RSG::mesh_storage->mesh_instance_check_for_update(instance->mesh_instance);
+-					}
+-				}
+-				shadow_data.instances.push_back(static_cast<InstanceGeometryData *>(instance->base_data)->geometry_instance);
+-			}
+-
+-			RSG::mesh_storage->update_mesh_instances();
++			RendererSceneRender::RenderShadowData &shadow_data = gather_casters(planes, true);
+ 
+ 			RSG::light_storage->light_instance_set_shadow_transform(light->instance, cm, light_transform, radius, 0, 0, 0);
+ 			shadow_data.light = light->instance;
+@@ -2653,49 +2601,7 @@
+ 			planes.write[4] = light_transform.xform(Plane(Vector3(0, -1, 0).normalized(), radius + half_size.y));
+ 			planes.write[5] = light_transform.xform(Plane(Vector3(0, 0, -z), 0));
+ 
+-			instance_shadow_cull_result.clear();
+-
+-			Vector<Vector3> points = Geometry3D::compute_convex_mesh_points(&planes[0], planes.size());
+-
+-			struct CullConvex {
+-				PagedArray<Instance *> *result;
+-				_FORCE_INLINE_ bool operator()(void *p_data) {
+-					Instance *p_instance = (Instance *)p_data;
+-					result->push_back(p_instance);
+-					return false;
+-				}
+-			};
+-
+-			CullConvex cull_convex;
+-			cull_convex.result = &instance_shadow_cull_result;
+-
+-			p_scenario->indexers[Scenario::INDEXER_GEOMETRY].convex_query(planes.ptr(), planes.size(), points.ptr(), points.size(), cull_convex);
+-
+-			RendererSceneRender::RenderShadowData &shadow_data = render_shadow_data[max_shadows_used++];
+-
+-			if (!light->is_shadow_update_full()) {
+-				light_culler->cull_regular_light(instance_shadow_cull_result);
+-			}
+-
+-			for (int j = 0; j < (int)instance_shadow_cull_result.size(); j++) {
+-				Instance *instance = instance_shadow_cull_result[j];
+-				const bool is_inactive_particle = (instance->base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(instance->base);
+-				if (!instance->visible || !((1 << instance->base_type) & RSE::INSTANCE_GEOMETRY_MASK) || !static_cast<InstanceGeometryData *>(instance->base_data)->can_cast_shadows || !(p_visible_layers & instance->layer_mask & RSG::light_storage->light_get_shadow_caster_mask(p_instance->base)) || is_inactive_particle) {
+-					continue;
+-				} else {
+-					if (static_cast<InstanceGeometryData *>(instance->base_data)->material_is_animated) {
+-						animated_material_found = true;
+-					}
+-
+-					if (instance->mesh_instance.is_valid()) {
+-						RSG::mesh_storage->mesh_instance_check_for_update(instance->mesh_instance);
+-					}
+-				}
+-
+-				shadow_data.instances.push_back(static_cast<InstanceGeometryData *>(instance->base_data)->geometry_instance);
+-			}
+-
+-			RSG::mesh_storage->update_mesh_instances();
++			RendererSceneRender::RenderShadowData &shadow_data = gather_casters(planes, false);
+ 
+ 			RSG::light_storage->light_instance_set_shadow_transform(light->instance, Projection(), light_transform, radius, 0, 0, 0);
+ 			shadow_data.light = light->instance;
+--- a/servers/rendering/rendering_device.cpp
++++ b/servers/rendering/rendering_device.cpp
+@@ -28,6 +28,7 @@
+ /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+ /**************************************************************************/
+ 
++#include "drivers/vulkan/basement_dlss.h"
+ #include "rendering_device.h"
+ #include "rendering_device.compat.inc"
+ 
+@@ -8306,6 +8307,9 @@
+ 	GodotProfileZoneGroupedFirst(_profile_zone, "_stall_for_frame");
+ 	// Before writing to this frame, wait for it to be finished.
+ 	_stall_for_frame(frame);
++	if (is_main_instance) {
++		BasementTemporal::begin_frame(frames_drawn, frames.size());
++	}
+ 
+ 	if (command_pool_reset_enabled) {
+ 		GodotProfileZoneGrouped(_profile_zone, "driver->command_pool_reset");
+@@ -8869,6 +8873,9 @@
+ 	// Find the best method available for VRS on the current hardware.
+ 	_vrs_detect_method();
+ 
++	if (is_main_instance) {
++		BasementTemporal::initialize(this);
++	}
+ 	return OK;
+ }
+ 
+@@ -9137,6 +9144,9 @@
+ 		// Wait for all frames to have finished rendering.
+ 		_flush_and_stall_for_all_frames(false);
+ 	}
++	if (is_main_instance) {
++		BasementTemporal::shutdown();
++	}
+ 
+ 	// Wait for transfer workers to finish.
+ 	_submit_transfer_workers();
+--- a/servers/rendering/rendering_server_default.cpp
++++ b/servers/rendering/rendering_server_default.cpp
+@@ -297,6 +297,13 @@
+ 			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
+ 		}
+ 		server_thread = Thread::MAIN_ID;
++#ifdef RD_ENABLED
++		// Transfer ownership back *after* joining the render pump. The
++		// DisplayServer destroys the main RD later on the main thread.
++		if (RenderingDevice *rd = RenderingDevice::get_singleton()) {
++			rd->make_current();
++		}
++#endif
+ 	} else {
+ 		_finish();
+ 	}

@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://ui/Landing.scn" id="1_tunnel"]
+[ext_resource type="Shader" path="res://shaders/optics.gdshader" id="3_lens"]
+[ext_resource type="AudioStream" path="res://assets/audio/plant.ogg" id="4_wind"]
+
+[ext_resource type="Script" path="res://ui/title.gd" id="5_title"]
+
+[ext_resource type="AudioStream" path="res://assets/audio/click0.wav" id="6_key"]
+
+[sub_resource type="ShaderMaterial" id="Lens"]
+shader = ExtResource("3_lens")
+
+[sub_resource type="Environment" id="Environment_basement"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 1
+ambient_light_energy = 0.0
+reflected_light_source = 1
+ssil_enabled = true
+ssil_radius = 1.64
+ssil_intensity = 1.08
+ssil_sharpness = 0.78
+ssil_normal_rejection = 1.35
+tonemap_mode = 2
+tonemap_exposure = 1.365
+tonemap_white = 5.2
+ssr_enabled = true
+ssr_max_steps = 72
+ssr_fade_out = 1.01
+ssr_depth_tolerance = 0.17
+ssao_enabled = true
+ssao_radius = 0.42
+ssao_intensity = 2.65
+ssao_power = 1.65
+ssao_detail = 0.8
+ssao_light_affect = 0.67
+glow_enabled = true
+glow_intensity = 0.81
+glow_strength = 0.76
+glow_bloom = 0.04
+glow_blend_mode = 0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.046
+volumetric_fog_albedo = Color(0.62, 0.67, 0.7, 1)
+volumetric_fog_anisotropy = 0.53
+volumetric_fog_length = 22.0
+volumetric_fog_ambient_inject = 0.0
+volumetric_fog_temporal_reprojection_amount = 0.73
+adjustment_enabled = true
+adjustment_contrast = 1.04
+adjustment_saturation = 0.989
+
+[node name="Title" type="Node3D"]
+script = ExtResource("5_title")
+
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_basement")
+
+[node name="Corridor" parent="." instance=ExtResource("1_tunnel")]
+
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+position = Vector3(-8.865, 1.091, 7.279)
+rotation = Vector3(0.007, -0.306, -0.012)
+fov = 54.0
+near = 0.025
+far = 52.0
+
+[node name="Optics" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Lens" type="ColorRect" parent="Optics"]
+material = SubResource("Lens")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Wind" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_wind")
+volume_db = -25.0
+bus = &"Ambience"
+
+[node name="Click" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_key")
+volume_db = -28.0
+pitch_scale = 0.73
+bus = &"Player"

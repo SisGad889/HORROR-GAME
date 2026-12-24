@@ -1,0 +1,6 @@
+{
+  "enabled_classes": ["RefCounted", "Image", "Mesh", "ArrayMesh", "Material", "Resource", "Engine", "OS", "RenderingServer", "AudioEffect", "AudioEffectInstance", "AudioServer", "AudioFrame",
+                      "PhysicsDirectSpaceState3D", "PhysicsShapeQueryParameters3D", "PhysicsRayQueryParameters3D", "SphereShape3D",
+                      "MeshInstance3D", "Skeleton3D", "PhysicsServer3D", "CollisionShape3D", "CapsuleShape3D",
+                      "PhysicsIntersectRayResult3D", "PhysicsCollideShapeResult3D", "PhysicsIntersectShapeResult3D", "PhysicsCastMotionResult3D"]
+}

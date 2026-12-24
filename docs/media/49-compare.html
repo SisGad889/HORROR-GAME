@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подвал · Свет в коллекторе</title>
+<style>
+@font-face{font-family:Rubik;src:url(../../ui/fonts/Rubik.ttf)}
+@font-face{font-family:Jet;src:url(../../ui/fonts/JetBrainsMono-Medium.ttf)}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(94vw,1672px,149vh);background:#101212;color:#e8e4da;font:15px/1.5 Rubik,system-ui,sans-serif}
+header,footer,.switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin:24px 0 16px;justify-content:space-between}
+.small,button,output,a{font:13px/1.5 Jet,monospace}
+.small,output{color:#e6ac66;letter-spacing:1.6px}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.13;font-weight:580;letter-spacing:-.7px;margin:6px 0 0}
+button,a{color:inherit;background:transparent;cursor:pointer;text-underline-offset:5px}
+button{color:#c3bfb9;border:1px solid #525958;padding:8px 14px}
+button[aria-pressed=true]{color:#111411;background:#e6ac66;border-color:#e6ac66}
+button:hover,a:hover{color:#ffe1b9;border-color:#e6ac66}
+button[aria-pressed=true]:hover{color:#000}
+section{position:relative;overflow:hidden;aspect-ratio:1672/941;isolation:isolate;--x:48%;background:#000;touch-action:pan-y}
+section img{position:absolute;width:100%;height:100%;display:block;user-select:none;pointer-events:none}
+#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.tag{position:absolute;top:3%;font:clamp(10px,1.3vw,15px)/1 Jet,monospace;background:#0b0e0ede;padding:8px 12px;color:#fcf2de;transition:opacity .1s}
+#prior{left:1.7%}#now{right:1.7%}
+#line{position:absolute;left:var(--x);height:100%;width:2px;background:#ffe5bd;pointer-events:none;transform:translateX(-1px)}
+#line:after{content:"‹  ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#101312e6;border:1px solid #ffe5bd;border-radius:100%;font:bold 20px/42px Rubik,Arial;text-align:center;width:42px}
+input{cursor:ew-resize;opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0}
+section:focus-within{outline:2px solid #e6ac66;outline-offset:3px}
+footer{padding:14px 0;color:#b8c2bf;border-bottom:1px solid #343838;justify-content:space-between}
+p{margin:14px 0 22px;max-width:76ch;color:#b9c3c0}
+a{color:#edbb80}
+@media(max-width:650px){body{width:96vw}header{margin:12px 0}.switch{gap:7px}button{padding:7px 10px}.tag{padding:5px 7px}#line:after{font-size:15px;line-height:31px;width:31px}}
+</style>
+<header>
+<div><div class="small">ПОДВАЛ &nbsp; / &nbsp; 07 &nbsp; КОЛЛЕКТОР</div><h1>Свет в коридоре</h1></div>
+<div class="switch" aria-label="Что показать слева">
+<button id="concept" aria-pressed="true">Референс</button>
+<button id="before" aria-pressed="false">Прежний свет</button>
+<button id="all">Весь кадр игры</button>
+</div>
+</header>
+<section>
+<img alt="Текущий кадр из Godot" src="49-corridor.png">
+<img id="left" alt="Предоставленный концепт" src="../concepts/04-corridor.png">
+<span id="prior" class="tag">Референс</span><span id="now" class="tag">Игра</span>
+<div id="line"></div>
+<input type="range" min="0" max="1000" value="480" aria-label="Граница сравнения">
+</section>
+<footer>
+<span>Потяни разделитель или нажми ← →</span>
+<div class="switch">
+<a href="49-corridor.png">Игра · PNG</a>
+<a href="49-drain.png">Решётка</a>
+<a href="49-drain-low.png">Под углом</a>
+</div>
+</footer>
+<p>Справа кадр из игры с нейтральным светом и объёмной дымкой. Слева можно переключаться между присланным концептом и тем же моментом погони до настройки света. Обе записи из движка сделаны с одной высоты и с одинаковым углом обзора.</p>
+<script>
+const $=q=>document.querySelector(q), r=$("input"), scene=$("section"), ref=$("#concept"), old=$("#before")
+function redraw(){
+ const x=+r.value/10
+ scene.style.setProperty("--x",x+"%")
+ $("#prior").style.opacity=x<22?0:1
+ $("#now").style.opacity=x>84?0:1
+ $("#line").hidden=x===0||x===100
+ r.setAttribute('aria-valuetext', $("#prior").textContent+" "+Math.round(x)+"%, игра "+Math.round(100-x)+"%")
+}
+function show(isRef) {
+ $("#left").src=isRef?"../concepts/04-corridor.png":"49-earlier.png"
+ $("#left").alt=$("#prior").textContent=isRef?"Референс":"До настройки"
+ ref.setAttribute("aria-pressed",isRef)
+ old.setAttribute("aria-pressed",!isRef)
+ if(r.value==="0"||r.value==="1000")r.value=480
+ redraw()
+}
+ref.onclick=()=>show(true)
+old.onclick=()=>show(false)
+$("#all").onclick=()=>{r.value=0;redraw()}
+r.oninput=redraw
+redraw()
+</script>
+</html>

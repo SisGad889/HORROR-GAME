@@ -1,0 +1,136 @@
+[gd_scene format=3]
+
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors0.res" id="1_rdljd"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors1.res" id="2_vprms"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors2.res" id="3_01k47"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors3.res" id="4_3b8vd"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors4.res" id="5_857u0"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors5.res" id="6_xoeoo"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors6.res" id="7_6mijr"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors7.res" id="8_aidaf"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors8.res" id="9_l78fg"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors9.res" id="10_ycvft"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors10.res" id="11_vuqmu"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors11.res" id="12_xaube"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors12.res" id="13_215b3"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors13.res" id="14_y4g5d"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors14.res" id="15_usd4g"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors15.res" id="16_pnd47"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors16.res" id="17_mv0df"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors17.res" id="18_1tdol"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors18.res" id="19_1qdsp"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors19.res" id="20_hd650"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors20.res" id="21_60kvf"]
+[ext_resource type="VoxelGIData" path="res://level/house/Reflectors21.res" id="22_1i8c7"]
+
+[node name="Irradiance" type="Node3D" unique_id=615905474]
+
+[node name="Section1" type="VoxelGI" parent="." unique_id=19894316]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("1_rdljd")
+
+[node name="Section2" type="VoxelGI" parent="." unique_id=1286747994]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("2_vprms")
+
+[node name="Section3" type="VoxelGI" parent="." unique_id=2049254570]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 1.66, -15.75)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("3_01k47")
+
+[node name="Section4" type="VoxelGI" parent="." unique_id=1444192335]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 1.66, 3.45)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("4_3b8vd")
+
+[node name="Section5" type="VoxelGI" parent="." unique_id=1908454693]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("5_857u0")
+
+[node name="Section6" type="VoxelGI" parent="." unique_id=1977693946]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("6_xoeoo")
+
+[node name="Section7" type="VoxelGI" parent="." unique_id=1436970140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.66, -15.75)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("7_6mijr")
+
+[node name="Section8" type="VoxelGI" parent="." unique_id=259799206]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.66, 3.45)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("8_aidaf")
+
+[node name="Section9" type="VoxelGI" parent="." unique_id=1350392967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("9_l78fg")
+
+[node name="Section10" type="VoxelGI" parent="." unique_id=1789983822]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("10_ycvft")
+
+[node name="Section11" type="VoxelGI" parent="." unique_id=1154523336]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 1.66, -15.75)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("11_vuqmu")
+
+[node name="Section12" type="VoxelGI" parent="." unique_id=2022084479]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 1.66, 3.45)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("12_xaube")
+
+[node name="Section13" type="VoxelGI" parent="." unique_id=237549992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("13_215b3")
+
+[node name="Section14" type="VoxelGI" parent="." unique_id=365407737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("14_y4g5d")
+
+[node name="Section15" type="VoxelGI" parent="." unique_id=839322051]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 1.66, -15.75)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("15_usd4g")
+
+[node name="Section16" type="VoxelGI" parent="." unique_id=1686559575]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 1.66, 3.45)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("16_pnd47")
+
+[node name="Section17" type="VoxelGI" parent="." unique_id=1043607813]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("17_mv0df")
+
+[node name="Section18" type="VoxelGI" parent="." unique_id=682429197]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("18_1tdol")
+
+[node name="Section19" type="VoxelGI" parent="." unique_id=201960138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, 1.66, -15.75)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("19_1qdsp")
+
+[node name="Section20" type="VoxelGI" parent="." unique_id=1765566587]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, 1.66, 3.45)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("20_hd650")
+
+[node name="Section21" type="VoxelGI" parent="." unique_id=1945845384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, 1.66, 22.65)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("21_60kvf")
+
+[node name="Section22" type="VoxelGI" parent="." unique_id=1734950376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, 1.66, 41.85)
+size = Vector3(20.96, 5.17, 20.96)
+data = ExtResource("22_1i8c7")

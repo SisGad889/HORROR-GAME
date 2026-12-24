@@ -1,0 +1,13 @@
+#!/usr/bin/env python
+from pathlib import Path
+import os
+
+here = Path(Dir("#").abspath)
+project = here.parent.parent
+source = Path(os.environ.get("GODOT_CPP", project / ".work/godot-cpp"))
+destination = Path(os.environ.get("VISCERA_STAGE", project / "native/bin"))
+env = SConscript(str(source / "SConstruct"), {"api_version": "4.8"})
+name = "libviscera." + env["platform"] + "." + env["arch"] + env["SHLIBSUFFIX"]
+lib = env.SharedLibrary(str(destination / name), source=Glob("*.cpp"))
+env.NoCache(lib)
+Default(lib)

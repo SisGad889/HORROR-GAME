@@ -1,0 +1,159 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://level/house/Basement.scn" id="1_tunnel"]
+[ext_resource type="PackedScene" path="res://scene/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://creature/Crawler.tscn" id="3_monster"]
+
+[ext_resource type="Script" path="res://level/house/chapter.gd" id="4_damp"]
+[ext_resource type="Shader" path="res://shaders/optics.gdshader" id="5_lens"]
+
+[ext_resource type="PackedScene" path="res://level/house/Bounce.tscn" id="house_bounce"]
+[ext_resource type="Script" path="res://level/house/acoustics.gd" id="6_foley"]
+
+[ext_resource type="Script" path="res://level/house/debris.gd" id="8_stock"]
+[ext_resource type="PackedScene" path="res://ui/Pause.tscn" id="9_pause"]
+[ext_resource type="Script" path="res://level/house/water.gd" id="10_water"]
+[ext_resource type="Script" path="res://level/house/vapour.gd" id="house_vapour"]
+
+[ext_resource type="Script" path="res://combat/trauma.gd" id="2_trauma"]
+[ext_resource type="Script" path="res://combat/events.gd" id="3_sound"]
+[ext_resource type="Script" path="res://combat/reflections.gd" id="4_mirrors"]
+[ext_resource type="Script" path="res://combat/rig.gd" id="5_player"]
+[ext_resource type="Script" path="res://combat/ballistics.gd" id="6_impact"]
+[ext_resource type="Script" path="res://level/house/partition.gd" id="7_wall"]
+[ext_resource type="Script" path="res://combat/affliction.gd" id="8_reflex"]
+[ext_resource type="Script" path="res://level/loadout.gd" id="level_Loadout"]
+[ext_resource type="Script" path="res://level/house/machines.gd" id="level_Machines"]
+[ext_resource type="Script" path="res://level/house/director.gd" id="level_Director"]
+[ext_resource type="Script" path="res://level/vitals.gd" id="level_Vitals"]
+[ext_resource type="Script" path="res://level/house/stations.gd" id="level_Stations"]
+[ext_resource type="Script" path="res://level/hud.gd" id="level_Interface"]
+
+[sub_resource type="ShaderMaterial" id="Lens"]
+shader = ExtResource("5_lens")
+
+[sub_resource type="Environment" id="Environment_basement"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.35, 0.39, 0.406, 1)
+ambient_light_energy = 0.035
+reflected_light_source = 1
+ssil_enabled = true
+ssil_radius = 1.64
+ssil_intensity = 1.08
+ssil_sharpness = 0.78
+ssil_normal_rejection = 1.35
+tonemap_mode = 2
+tonemap_exposure = 0.976
+tonemap_white = 5.2
+ssr_enabled = true
+ssr_max_steps = 72
+ssr_fade_out = 1.01
+ssr_depth_tolerance = 0.17
+ssao_enabled = true
+ssao_radius = 0.42
+ssao_intensity = 2.65
+ssao_power = 1.65
+ssao_detail = 0.8
+ssao_light_affect = 0.67
+glow_enabled = true
+glow_intensity = 0.54
+glow_strength = 0.76
+glow_bloom = 0.04
+glow_blend_mode = 0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.024
+volumetric_fog_albedo = Color(0.67, 0.704, 0.73, 1)
+volumetric_fog_anisotropy = 0.22
+volumetric_fog_length = 22.0
+volumetric_fog_ambient_inject = 0.0
+volumetric_fog_temporal_reprojection_amount = 0.73
+adjustment_enabled = true
+adjustment_contrast = 1.031
+adjustment_saturation = 0.919
+
+[node name="House" type="Node3D"]
+script = ExtResource("4_damp")
+metadata/chapter = "02  /  ПОДЪЕЗД № 3"
+
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_basement")
+
+[node name="Corridor" parent="." instance=ExtResource("1_tunnel")]
+
+
+[node name="Irradiance" parent="." instance=ExtResource("house_bounce")]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(-50.0, 0.617, 38.0)
+rotation = Vector3(0, 0, 0)
+
+[node name="Hunter" parent="." instance=ExtResource("3_monster")]
+position = Vector3(17, 0.005, -5)
+rotation = Vector3(0, -1.57079633, 0)
+
+[node name="Debris" type="Node3D" parent="."]
+script = ExtResource("8_stock")
+
+[node name="Optics" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Lens" type="ColorRect" parent="Optics"]
+material = SubResource("Lens")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Acoustics" type="Node" parent="."]
+script = ExtResource("6_foley")
+
+[node name="Pause" parent="." instance=ExtResource("9_pause")]
+
+[node name="Water" type="Node3D" parent="."]
+script = ExtResource("10_water")
+
+[node name="Trauma" type="Node3D" parent="."]
+script = ExtResource("2_trauma")
+
+[node name="Events" type="Node" parent="."]
+script = ExtResource("3_sound")
+
+[node name="Reflections" type="Node3D" parent="."]
+script = ExtResource("4_mirrors")
+
+[node name="Loadout" type="Node" parent="."]
+script = ExtResource("level_Loadout")
+
+[node name="Weapons" type="Node3D" parent="."]
+script = ExtResource("5_player")
+
+[node name="Ballistics" type="Node3D" parent="."]
+script = ExtResource("6_impact")
+
+[node name="Breach" type="Node3D" parent="."]
+script = ExtResource("7_wall")
+
+[node name="Affliction" type="Node" parent="."]
+script = ExtResource("8_reflex")
+
+[node name="Machines" type="Node3D" parent="."]
+script = ExtResource("level_Machines")
+
+[node name="Director" type="Node" parent="."]
+script = ExtResource("level_Director")
+
+[node name="Vitals" type="Node" parent="."]
+script = ExtResource("level_Vitals")
+
+[node name="Stations" type="Node3D" parent="."]
+script = ExtResource("level_Stations")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+script = ExtResource("level_Interface")
+
+[node name="Vapour" type="Node3D" parent="."]
+script = ExtResource("house_vapour")

@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Main.tscn" id="1_base"]
+[ext_resource type="Script" path="res://combat/trauma.gd" id="2_trauma"]
+
+[ext_resource type="Script" path="res://combat/events.gd" id="3_sound"]
+
+[ext_resource type="Script" path="res://combat/reflections.gd" id="4_mirrors"]
+
+[ext_resource type="Script" path="res://combat/rig.gd" id="5_player"]
+
+[ext_resource type="Script" path="res://combat/ballistics.gd" id="6_impact"]
+
+[ext_resource type="Script" path="res://combat/breach.gd" id="7_wall"]
+
+[ext_resource type="Script" path="res://combat/affliction.gd" id="8_reflex"]
+
+[node name="Gallery" instance=ExtResource("1_base")]
+
+[node name="Trauma" type="Node3D" parent="." index="10"]
+script = ExtResource("2_trauma")
+
+[node name="Events" type="Node" parent="." index="11"]
+script = ExtResource("3_sound")
+
+[node name="Reflections" type="Node3D" parent="." index="12"]
+script = ExtResource("4_mirrors")
+
+
+[node name="Weapons" type="Node3D" parent="." index="13"]
+script = ExtResource("5_player")
+
+[node name="Ballistics" type="Node3D" parent="." index="14"]
+script = ExtResource("6_impact")
+
+[node name="Breach" type="Node3D" parent="." index="15"]
+script = ExtResource("7_wall")
+
+[node name="Affliction" type="Node" parent="." index="16"]
+script = ExtResource("8_reflex")

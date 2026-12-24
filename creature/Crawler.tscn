@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/creature/Crawler.glb" id="1_actor"]
+[ext_resource type="Script" path="res://creature/finish.gd" id="2_mat"]
+
+[ext_resource type="Script" path="res://creature/controller.gd" id="3_controller"]
+[ext_resource type="Script" path="res://creature/route.gd" id="4_route"]
+[ext_resource type="Script" path="res://creature/contacts.gd" id="5_hold"]
+[ext_resource type="Script" path="res://creature/traction.gd" id="6_motor"]
+
+[ext_resource type="Script" path="res://creature/limb_ik.gd" id="module_limb_ik"]
+
+[ext_resource type="Script" path="res://creature/grasp.gd" id="module_grasp"]
+
+[ext_resource type="Script" path="res://creature/tissue.gd" id="module_tissue"]
+
+[ext_resource type="Script" path="res://creature/behavior.gd" id="module_behavior"]
+[ext_resource type="Script" path="res://creature/frenzy.gd" id="module_frenzy"]
+[ext_resource type="Script" path="res://creature/blood.gd" id="module_blood"]
+
+[ext_resource type="Script" path="res://creature/bite_rush.gd" id="module_rush"]
+[ext_resource type="Script" path="res://creature/balance.gd" id="module_balance"]
+[ext_resource type="Script" path="res://creature/assault.gd" id="module_assault"]
+[ext_resource type="Script" path="res://creature/coordination.gd" id="module_coordination"]
+[ext_resource type="Script" path="res://creature/hammer.gd" id="module_hammer"]
+[ext_resource type="Script" path="res://creature/saliva.gd" id="module_saliva"]
+
+[ext_resource type="Script" path="res://creature/diagnostics.gd" id="module_diagnostics"]
+
+[sub_resource type="CapsuleShape3D" id="Belly"]
+radius = 0.77698
+height = 2.5864
+margin = 0.005
+
+[sub_resource type="SphereShape3D" id="Cranium"]
+radius = 0.64872
+margin = 0.005
+
+[sub_resource type="SphereShape3D" id="Jaw"]
+radius = 0.33496
+margin = 0.004
+
+[node name="Hunter" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 7
+floor_snap_length = 0.15
+safe_margin = 0.001
+script = ExtResource("3_controller")
+
+[node name="Belly" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.77698, -0.17384)
+rotation = Vector3(1.57079633, 0, 0)
+shape = SubResource("Belly")
+
+[node name="Cranium" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.662, 0.55)
+shape = SubResource("Cranium")
+
+[node name="Mandible" type="CollisionShape3D" parent="."]
+position = Vector3(0.062, 1.07, 0.993)
+shape = SubResource("Jaw")
+
+[node name="Route" type="Node" parent="."]
+script = ExtResource("4_route")
+
+[node name="Contacts" type="Node" parent="."]
+script = ExtResource("5_hold")
+
+[node name="Traction" type="Node" parent="."]
+script = ExtResource("6_motor")
+
+[node name="Crawler" parent="." instance=ExtResource("1_actor")]
+
+[node name="Surface" type="Node" parent="."]
+script = ExtResource("2_mat")
+
+[node name="LimbIK" type="Node" parent="."]
+script = ExtResource("module_limb_ik")
+
+[node name="Grasp" type="Node" parent="."]
+script = ExtResource("module_grasp")
+
+[node name="Tissue" type="Node" parent="."]
+script = ExtResource("module_tissue")
+
+[node name="Behavior" type="Node" parent="."]
+script = ExtResource("module_behavior")
+
+[node name="Frenzy" type="Node" parent="."]
+script = ExtResource("module_frenzy")
+
+[node name="BiteRush" type="Node" parent="."]
+script = ExtResource("module_rush")
+
+[node name="Balance" type="Node" parent="."]
+script = ExtResource("module_balance")
+
+[node name="Assault" type="Node" parent="."]
+script = ExtResource("module_assault")
+
+[node name="Hammer" type="Node" parent="Assault"]
+script = ExtResource("module_hammer")
+
+[node name="Coordination" type="Node" parent="."]
+script = ExtResource("module_coordination")
+
+[node name="Saliva" type="Node" parent="."]
+script = ExtResource("module_saliva")
+
+[node name="Diagnostics" type="Node" parent="."]
+script = ExtResource("module_diagnostics")
+
+[node name="Blood" type="Node3D" parent="."]
+script = ExtResource("module_blood")

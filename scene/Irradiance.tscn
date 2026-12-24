@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="VoxelGIData" path="res://assets/basement/Reflectors0.res" id="1_v66k8"]
+[ext_resource type="VoxelGIData" path="res://assets/basement/Reflectors1.res" id="2_u0igr"]
+[ext_resource type="VoxelGIData" path="res://assets/basement/Reflectors2.res" id="3_8vduh"]
+[ext_resource type="VoxelGIData" path="res://assets/basement/Reflectors3.res" id="4_w2oak"]
+
+[node name="Irradiance" type="Node3D" unique_id=225327481]
+
+[node name="Section1" type="VoxelGI" parent="." unique_id=58206486]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.384, -7.95)
+size = Vector3(6.88, 3.47, 14)
+data = ExtResource("1_v66k8")
+
+[node name="Section2" type="VoxelGI" parent="." unique_id=570962276]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.384, 3.8)
+size = Vector3(6.88, 3.47, 14)
+data = ExtResource("2_u0igr")
+
+[node name="Section3" type="VoxelGI" parent="." unique_id=1405829150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.82, 1.384, 7.5)
+size = Vector3(14, 3.47, 6.88)
+data = ExtResource("3_8vduh")
+
+[node name="Section4" type="VoxelGI" parent="." unique_id=2010725267]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.55, 1.384, 7.5)
+size = Vector3(10, 4.9, 4.9)
+data = ExtResource("4_w2oak")

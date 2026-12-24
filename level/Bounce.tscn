@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="VoxelGIData" path="res://level/Reflectors0.res" id="1_a2hgk"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors1.res" id="2_bse4m"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors2.res" id="3_nc280"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors3.res" id="4_livnn"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors4.res" id="5_hhyj5"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors5.res" id="6_tby5y"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors6.res" id="7_5djvj"]
+[ext_resource type="VoxelGIData" path="res://level/Reflectors7.res" id="8_pyngd"]
+
+[node name="Irradiance" type="Node3D" unique_id=418700986]
+
+[node name="Section1" type="VoxelGI" parent="." unique_id=1984276765]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.44, -1.364)
+size = Vector3(15.96, 3.98, 8)
+data = ExtResource("1_a2hgk")
+
+[node name="Section2" type="VoxelGI" parent="." unique_id=436539313]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.44, 5.72)
+size = Vector3(15.96, 3.98, 8)
+data = ExtResource("2_bse4m")
+
+[node name="Section3" type="VoxelGI" parent="." unique_id=652501990]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.384, -7.95)
+size = Vector3(6.88, 3.47, 14)
+data = ExtResource("3_nc280")
+
+[node name="Section4" type="VoxelGI" parent="." unique_id=772338854]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.384, 3.8)
+size = Vector3(6.88, 3.47, 14)
+data = ExtResource("4_livnn")
+
+[node name="Section5" type="VoxelGI" parent="." unique_id=1229553499]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.996, 2.1, -4.342)
+size = Vector3(11, 5.72, 22)
+data = ExtResource("5_hhyj5")
+
+[node name="Section6" type="VoxelGI" parent="." unique_id=1947133173]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.192, 2.1, -4.342)
+size = Vector3(11, 5.72, 22)
+data = ExtResource("6_tby5y")
+
+[node name="Section7" type="VoxelGI" parent="." unique_id=6685279]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.234, 1.384, 7.5)
+size = Vector3(13.86, 3.494, 6.879)
+data = ExtResource("7_5djvj")
+
+[node name="Section8" type="VoxelGI" parent="." unique_id=1127320940]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.768, 1.384, 7.5)
+size = Vector3(13.86, 3.494, 6.879)
+data = ExtResource("8_pyngd")
