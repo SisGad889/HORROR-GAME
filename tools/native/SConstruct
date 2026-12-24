@@ -8,6 +8,10 @@ source = Path(os.environ.get("GODOT_CPP", project / ".work/godot-cpp"))
 destination = Path(os.environ.get("VISCERA_STAGE", project / "native/bin"))
 env = SConscript(str(source / "SConstruct"), {"api_version": "4.8"})
 name = "libviscera." + env["platform"] + "." + env["arch"] + env["SHLIBSUFFIX"]
+# LLVM-MinGW drops godot-cpp static registrars with section GC. They are
+# needed for collision shapes, query parameters and Image in the playable scene.
+if env["platform"] == "windows" and not env.get("is_msvc"):
+    env.Append(LINKFLAGS=["-Wl,--no-gc-sections"])
 lib = env.SharedLibrary(str(destination / name), source=Glob("*.cpp"))
 env.NoCache(lib)
 Default(lib)
